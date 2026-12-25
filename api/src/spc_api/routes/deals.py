@@ -39,10 +39,14 @@ def list_deals():
     query = db.session.query(Deal).filter(Deal.merchant_id == merchant_id)
 
     if q:
-        pattern = f"%{q}%"
-        query = query.filter(or_(Deal.title.ilike(pattern), Deal.description.ilike(pattern)))
+        query = query.filter(
+            or_(
+                Deal.title.icontains(q, autoescape=True),
+                Deal.description.icontains(q, autoescape=True),
+            )
+        )
 
-    if active is not None and hasattr(Deal, 'active'):
+    if active is not None:
         query = query.filter(Deal.active == active)
 
     if hasattr(Deal, 'created_at'):
@@ -89,10 +93,9 @@ def create_deal():
     deal = Deal(
         title=data["title"],
         description=data.get("description"),
+        active=data.get("active", True),
         merchant_id=merchant_id,
     )
-    if hasattr(Deal, 'active'):
-        deal.active = bool(data.get('active', True))
     db.session.add(deal)
     db.session.commit()
     return jsonify(DealSchema().dump(deal)), 201
@@ -117,8 +120,8 @@ def update_deal(deal_id: int):
         deal.title = data['title']
     if 'description' in data:
         deal.description = data['description']
-    if 'active' in data and hasattr(Deal, 'active'):
-        deal.active = bool(data['active'])
+    if "active" in data:
+        deal.active = data["active"]
     db.session.commit()
     return jsonify(DealSchema().dump(deal))
 

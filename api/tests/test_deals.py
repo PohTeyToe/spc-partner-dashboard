@@ -1,3 +1,7 @@
+from pathlib import Path
+
+import pytest
+from flask_migrate import downgrade, upgrade
 from spc_api import create_app
 from spc_api.extensions import db
 from spc_api.models import Merchant, User, Deal
@@ -102,3 +106,97 @@ def test_crud_cycle():
         get_resp = client.get(f"/deals/{deal_id}", headers=headers)
         assert get_resp.status_code == 404
 
+
+def test_update_title_and_active_together():
+    app = setup_app_and_seed()
+    with app.test_client() as client:
+        headers = {"Authorization": f"Bearer {login_get_token(client)}"}
+        deal = client.get("/deals", headers=headers).get_json()["items"][0]
+        assert deal["active"] is True
+
+        # the mobile edit screen always sends both fields
+        url = f"/deals/{deal['id']}"
+        resp = client.patch(url, json={"title": "Renamed", "active": False}, headers=headers)
+        assert resp.status_code == 200, resp.get_json()
+
+        saved = client.get(url, headers=headers).get_json()
+        assert saved["title"] == "Renamed"
+        assert saved["active"] is False
+
+        # a title-only update leaves active alone
+        client.patch(url, json={"title": "Again"}, headers=headers)
+        assert client.get(url, headers=headers).get_json()["active"] is False
+
+
+def test_active_filter():
+    app = setup_app_and_seed()
+    with app.test_client() as client:
+        headers = {"Authorization": f"Bearer {login_get_token(client)}"}
+        resp = client.post("/deals", json={"title": "Paused", "active": False}, headers=headers)
+        assert resp.status_code == 201, resp.get_json()
+
+        def titles(query):
+            items = client.get(f"/deals{query}", headers=headers).get_json()["items"]
+            return {item["title"] for item in items}
+
+        assert titles("") == {"Deal A", "Deal B", "Paused"}
+        assert titles("?active=true") == {"Deal A", "Deal B"}
+        assert titles("?active=false") == {"Paused"}
+
+
+@pytest.mark.parametrize("value", ["false", "true", None, 2, []])
+def test_active_must_be_a_boolean(value):
+    app = setup_app_and_seed()
+    with app.test_client() as client:
+        headers = {"Authorization": f"Bearer {login_get_token(client)}"}
+        deal = client.get("/deals", headers=headers).get_json()["items"][0]
+        payload = {"title": "X", "active": value}
+
+        for resp in (
+            client.post("/deals", json=payload, headers=headers),
+            client.patch(f"/deals/{deal['id']}", json=payload, headers=headers),
+        ):
+            assert resp.status_code == 400
+            # "Unknown field." would mean the schema does not know active at all
+            assert "Unknown field." not in resp.get_json()["active"]
+
+
+def test_search_treats_wildcards_as_text():
+    app = setup_app_and_seed()
+    with app.test_client() as client:
+        headers = {"Authorization": f"Bearer {login_get_token(client)}"}
+        for title in ("10% off", "Over $50", "a_b"):
+            client.post("/deals", json={"title": title}, headers=headers)
+
+        def titles(q):
+            resp = client.get("/deals", query_string={"q": q}, headers=headers)
+            return {item["title"] for item in resp.get_json()["items"]}
+
+        assert titles("50%") == set()
+        assert titles("0%") == {"10% off"}
+        assert titles("_") == {"a_b"}
+        assert titles("OFF") == {"10% off"}
+
+
+def test_active_migration_keeps_existing_deals(tmp_path):
+    app = create_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": f"sqlite:///{tmp_path / 'm.db'}"})
+    migrations = str(Path(__file__).resolve().parents[1] / "migrations")
+    stamp = "'2025-01-01 00:00:00.000000'"
+    with app.app_context():
+        upgrade(migrations, "1f46919a36cc")
+        db.session.execute(
+            db.text(f"INSERT INTO merchants VALUES (1, 'Demo Merchant', {stamp}, {stamp})")
+        )
+        db.session.execute(
+            db.text(f"INSERT INTO deals VALUES (1, 'Old deal', NULL, 1, {stamp}, {stamp})")
+        )
+        db.session.commit()
+
+        upgrade(migrations)
+        deal = db.session.get(Deal, 1)
+        assert (deal.title, deal.active) == ("Old deal", True)
+        db.session.remove()
+
+        downgrade(migrations, "1f46919a36cc")
+        assert "active" not in {c["name"] for c in db.inspect(db.engine).get_columns("deals")}
+        assert db.session.scalar(db.text("SELECT title FROM deals")) == "Old deal"

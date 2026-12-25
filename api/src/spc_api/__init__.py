@@ -54,7 +54,7 @@ def register_cli(app: Flask):
                     "description": "Orders over $50 qualify for free shipping.",
                 },
             ]
-            # Our model does not have active/starts_at/ends_at; adapt by creating basic records
+            # Our model does not have starts_at/ends_at; adapt by creating basic records
             for payload in deals_to_create:
                 d = Deal(
                     title=payload["title"],

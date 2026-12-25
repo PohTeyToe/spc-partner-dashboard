@@ -33,4 +33,5 @@ class Deal(db.Model, TimestampMixin):
     id = db.Column(db.Integer, primary_key=True)
     title = db.Column(db.String(120), nullable=False)
     description = db.Column(db.Text, nullable=True)
+    active = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
     merchant_id = db.Column(db.Integer, db.ForeignKey("merchants.id"), nullable=False)
