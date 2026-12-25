@@ -7,7 +7,8 @@ import Button from '../../components/common/Button';
 import { colors } from '../../theme/colors';
 import { createDeal } from '../../services/deals';
 import { toastSuccess, toastError } from '../../utils/toast';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import { returnToDeals } from '../../navigation/returnToDeals';
 import { useQueryClient } from '@tanstack/react-query';
 
 const schema = z.object({
@@ -19,6 +20,7 @@ type FormValues = z.infer<typeof schema>;
 
 export default function CreateDealScreen() {
   const navigation = useNavigation<any>();
+  const route = useRoute();
   const queryClient = useQueryClient();
   const { control, handleSubmit, formState: { errors, isSubmitting } } = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -34,7 +36,7 @@ export default function CreateDealScreen() {
       await createDeal(values);
       await queryClient.invalidateQueries({ queryKey: ['deals'] });
       toastSuccess('Deal created');
-      navigation.navigate('Deals', { refreshAt: Date.now() });
+      returnToDeals(navigation, route.key);
     } catch (e: any) {
       const msg = e?.response?.data?.message || e?.message || 'Failed to create deal';
       toastError(msg);
@@ -77,7 +79,11 @@ export default function CreateDealScreen() {
       />
       {errors.description && <Text style={styles.error}>{errors.description.message}</Text>}
 
-      <Button title={isSubmitting ? 'Creating...' : 'Create'} onPress={handleSubmit(onSubmit)} />
+      <Button
+        title={isSubmitting ? 'Creating...' : 'Create'}
+        onPress={handleSubmit(onSubmit)}
+        disabled={isSubmitting}
+      />
     </View>
   );
 }

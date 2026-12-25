@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, Switch, Button, Alert, StyleSheet, ScrollView } from 'react-native';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
+import { useQueryClient } from '@tanstack/react-query';
+import { returnToDeals } from '../../navigation/returnToDeals';
 import { updateDeal, deleteDeal } from '../../services/deals';
 import { toastSuccess, toastError } from '../../utils/toast';
 import { Deal } from '../../types/deal';
@@ -13,6 +15,7 @@ export default function EditDealScreen() {
   const navigation = useNavigation<any>();
   const route = useRoute<RouteProp<RootParamList, 'EditDeal'>>();
   const original = route.params?.deal;
+  const queryClient = useQueryClient();
 
   const [title, setTitle] = useState(original?.title ?? '');
   const [active, setActive] = useState<boolean>(!!original?.active);
@@ -32,7 +35,8 @@ export default function EditDealScreen() {
       setSaving(true);
       await updateDeal(original.id, { title, active });
       toastSuccess('Deal updated');
-      navigation.navigate('Deals', { refreshAt: Date.now() });
+      queryClient.invalidateQueries({ queryKey: ['deals'] });
+      returnToDeals(navigation, route.key);
     } catch (e: any) {
       const msg = e?.response?.data?.msg || e?.message || 'Unknown error';
       toastError(msg);
@@ -53,7 +57,8 @@ export default function EditDealScreen() {
             setDeleting(true);
             await deleteDeal(original.id);
             toastSuccess('Deal deleted');
-            navigation.navigate('Deals', { refreshAt: Date.now() });
+            queryClient.invalidateQueries({ queryKey: ['deals'] });
+            returnToDeals(navigation, route.key);
           } catch (e: any) {
             const msg = e?.response?.data?.msg || e?.message || 'Unknown error';
             toastError(msg);

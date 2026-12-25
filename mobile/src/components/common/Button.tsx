@@ -6,14 +6,20 @@ type ButtonProps = {
   title: string;
   onPress: (event: GestureResponderEvent) => void;
   variant?: 'primary' | 'secondary' | 'danger';
+  disabled?: boolean;
 };
 
-export default function Button({ title, onPress, variant = 'primary' }: ButtonProps) {
+export default function Button({ title, onPress, variant = 'primary', disabled }: ButtonProps) {
   const styleVariant =
     variant === 'primary' ? styles.primary : variant === 'secondary' ? styles.secondary : styles.danger;
 
   return (
-    <TouchableOpacity onPress={onPress} style={[styles.base, styleVariant]} activeOpacity={0.8}>
+    <TouchableOpacity
+      onPress={onPress}
+      disabled={disabled}
+      style={[styles.base, styleVariant]}
+      activeOpacity={0.8}
+    >
       <Text style={styles.text}>{title}</Text>
     </TouchableOpacity>
   );

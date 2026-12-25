@@ -24,7 +24,7 @@ export default function DealsScreen() {
   const debounced = useDebounced(search, 450);
   const [activeOnly, setActiveOnly] = useState<boolean | undefined>(undefined);
 
-  const { data, isLoading, isError, refetch, hasNextPage, fetchNextPage, isFetchingNextPage, isRefetching } = useInfiniteDeals({ q: debounced || undefined, active: activeOnly });
+  const { data, isLoading, isError, refetch, hasNextPage, fetchNextPage, isFetchingNextPage, isFetchNextPageError, isRefetching } = useInfiniteDeals({ q: debounced || undefined, active: activeOnly });
 
   const items = useMemo(() => (data ? data.pages.flatMap((p) => p.items) : []), [data]);
 
@@ -41,7 +41,8 @@ export default function DealsScreen() {
   }, [route.params?.refreshAt, refetch]);
 
   const onEndReached = () => {
-    if (hasNextPage && !isFetchingNextPage) fetchNextPage();
+    // After a failed page, wait for a tap: the list can report its end again by itself
+    if (hasNextPage && !isFetchingNextPage && !isFetchNextPageError) fetchNextPage();
   };
 
   return (
@@ -68,11 +69,17 @@ export default function DealsScreen() {
         </TouchableOpacity>
       </View>
 
+      {isError && data ? (
+        <TouchableOpacity onPress={() => (isFetchNextPageError ? fetchNextPage() : refetch())}>
+          <Text style={styles.staleText}>Could not update the list. Tap to retry.</Text>
+        </TouchableOpacity>
+      ) : null}
+
       {isLoading ? (
         <View style={styles.center}> 
           <ActivityIndicator color={colors.primary} />
         </View>
-      ) : isError ? (
+      ) : isError && !data ? (
         <View style={styles.center}>
           <Text style={{ color: colors.danger, marginBottom: 8 }}>Failed to load deals.</Text>
           <TouchableOpacity onPress={() => refetch()} style={styles.retryBtn}><Text style={styles.retryText}>Retry</Text></TouchableOpacity>
@@ -171,6 +178,10 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center'
+  },
+  staleText: {
+    color: colors.danger,
+    marginBottom: 8
   },
   retryBtn: {
     paddingHorizontal: 12,

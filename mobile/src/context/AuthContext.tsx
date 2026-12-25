@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../services/api';
 
 type AuthContextType = {
@@ -15,6 +16,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [token, setTokenState] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     (async () => {
@@ -45,9 +47,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const signOut = async () => {
-    await setToken(null);
-  };
+  const signOut = useCallback(async () => {
+    await AsyncStorage.removeItem('auth_token');
+    setTokenState(null);
+    // The next merchant to sign in must not see this one's deals
+    queryClient.clear();
+  }, [queryClient]);
+
+  useEffect(() => {
+    const id = api.interceptors.response.use(undefined, async (error) => {
+      const sent = error?.config?.headers?.Authorization;
+      if (error?.response?.status === 401 && sent) {
+        // Login sends no token, and a late reply to an earlier login's token must not end this session
+        const current = await AsyncStorage.getItem('auth_token');
+        if (sent === `Bearer ${current}`) await signOut();
+      }
+      return Promise.reject(error);
+    });
+    return () => api.interceptors.response.eject(id);
+  }, [signOut]);
 
   const value = useMemo(
     () => ({ token, isLoading, setToken, signIn, signOut }),
