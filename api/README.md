@@ -29,6 +29,7 @@ DATABASE_URL=sqlite:///spc.db
 ## Run
 
 ```bash
+poetry run flask --app spc_api:create_app db upgrade
 poetry run flask --app spc_api:create_app run --port 5000 --debug
 ```
 
