@@ -1,6 +1,7 @@
 from flask import Flask
+
 from .config import Config
-from .extensions import db, migrate, jwt, cors, ma
+from .extensions import cors, db, jwt, ma, migrate
 from .routes import register_routes
 
 
@@ -14,8 +15,9 @@ def register_cli(app: Flask):
           email: demo@merchant.com
           password: Password123!
         """
-        from .models import Merchant, User
         from passlib.hash import bcrypt
+
+        from .models import Merchant, User
 
         # Ensure a merchant exists
         merchant = db.session.scalar(db.select(Merchant).filter_by(name="Demo Merchant"))
@@ -38,6 +40,7 @@ def register_cli(app: Flask):
 
         # Seed demo deals if none exist for this merchant
         from .models import Deal
+
         existing_count = db.session.query(Deal).filter_by(merchant_id=merchant.id).count()
         if existing_count == 0:
             deals_to_create = [

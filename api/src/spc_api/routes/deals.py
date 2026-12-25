@@ -1,9 +1,10 @@
 from flask import Blueprint, jsonify, request
-from flask_jwt_extended import jwt_required, get_jwt_identity
-from sqlalchemy import or_, desc
+from flask_jwt_extended import get_jwt_identity, jwt_required
+from sqlalchemy import desc, or_
+
 from ..extensions import db
 from ..models import Deal, User
-from ..schemas import DealSchema, DealCreateSchema, DealUpdateSchema
+from ..schemas import DealCreateSchema, DealSchema, DealUpdateSchema
 
 bp = Blueprint("deals", __name__)
 
@@ -49,21 +50,23 @@ def list_deals():
     if active is not None:
         query = query.filter(Deal.active == active)
 
-    if hasattr(Deal, 'created_at'):
+    if hasattr(Deal, "created_at"):
         query = query.order_by(desc(Deal.created_at))
     else:
         query = query.order_by(desc(Deal.id))
 
     pagination = query.paginate(page=page, per_page=per_page, error_out=False)
     items = DealSchema(many=True).dump(pagination.items)
-    return jsonify({
-        "items": items,
-        "page": pagination.page,
-        "per_page": pagination.per_page,
-        "total": pagination.total,
-        "has_next": pagination.has_next,
-        "has_prev": pagination.has_prev,
-    })
+    return jsonify(
+        {
+            "items": items,
+            "page": pagination.page,
+            "per_page": pagination.per_page,
+            "total": pagination.total,
+            "has_next": pagination.has_next,
+            "has_prev": pagination.has_prev,
+        }
+    )
 
 
 @bp.get("/<int:deal_id>")
@@ -116,10 +119,10 @@ def update_deal(deal_id: int):
     if errors:
         return jsonify(errors), 400
 
-    if 'title' in data:
-        deal.title = data['title']
-    if 'description' in data:
-        deal.description = data['description']
+    if "title" in data:
+        deal.title = data["title"]
+    if "description" in data:
+        deal.description = data["description"]
     if "active" in data:
         deal.active = data["active"]
     db.session.commit()
