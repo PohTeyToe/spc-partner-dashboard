@@ -1,7 +1,8 @@
 from flask import Flask
-from .health import bp as health_bp
+
 from .auth import bp as auth_bp
 from .deals import bp as deals_bp
+from .health import bp as health_bp
 
 
 def register_routes(app: Flask):

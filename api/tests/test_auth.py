@@ -1,7 +1,8 @@
 from flask_jwt_extended import decode_token
+from passlib.hash import bcrypt
+
 from spc_api import create_app
 from spc_api.extensions import db
-from passlib.hash import bcrypt
 from spc_api.models import Merchant, User
 
 

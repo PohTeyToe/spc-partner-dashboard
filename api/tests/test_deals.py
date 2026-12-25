@@ -2,17 +2,20 @@ from pathlib import Path
 
 import pytest
 from flask_migrate import downgrade, upgrade
+from passlib.hash import bcrypt
+
 from spc_api import create_app
 from spc_api.extensions import db
-from spc_api.models import Merchant, User, Deal
-from passlib.hash import bcrypt
+from spc_api.models import Deal, Merchant, User
 
 
 def setup_app_and_seed():
-    app = create_app({
-        "TESTING": True,
-        "SQLALCHEMY_DATABASE_URI": "sqlite://",
-    })
+    app = create_app(
+        {
+            "TESTING": True,
+            "SQLALCHEMY_DATABASE_URI": "sqlite://",
+        }
+    )
     with app.app_context():
         db.create_all()
         merchant = Merchant(name="Demo Merchant")
@@ -68,9 +71,7 @@ def test_list_deals():
         assert resp.status_code == 200
         data = resp.get_json()
         assert data["per_page"] == 1
-        assert any(
-            "Deal A" in item["title"] for item in data["items"]
-        ) or data["total"] >= 1
+        assert any("Deal A" in item["title"] for item in data["items"]) or data["total"] >= 1
 
 
 def test_crud_cycle():
